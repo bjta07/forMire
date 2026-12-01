@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Para ti</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500&display=swap"
+        rel="stylesheet">
+
+    <!-- ===================== CSS ===================== -->
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: radial-gradient(ellipse at 50% 45%, #2a1840 0%, #120a22 45%, #05030c 100%);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Playfair Display', Georgia, serif;
+        }
+
+        #scene {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .word {
+            position: absolute;
+            left: 0;
+            top: 0;
+            padding: 14px 18px;
+            /* área de toque más grande */
+            cursor: pointer;
+            white-space: nowrap;
+            will-change: transform, opacity;
+        }
+
+        .word span {
+            display: inline-block;
+            font-style: italic;
+            font-size: clamp(20px, 4.6vw, 34px);
+            color: #ffe9ef;
+            text-shadow: 0 0 10px #ff9ec0, 0 0 26px rgba(255, 140, 180, .7);
+        }
+
+        .word.pop span {
+            animation: pop .55s ease-out forwards;
+        }
+
+        @keyframes pop {
+            to {
+                opacity: 0;
+                transform: scale(1.9);
+                filter: blur(7px);
+            }
+        }
+
+        #hint {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+            text-align: center;
+            color: rgba(255, 233, 239, .75);
+            font-style: italic;
+            font-size: 17px;
+            letter-spacing: .04em;
+            pointer-events: none;
+            transition: opacity 1s;
+            animation: breathe 3s ease-in-out infinite;
+        }
+
+        #hint.hide {
+            opacity: 0;
+            animation: none;
+        }
+
+        @keyframes breathe {
+            50% {
+                opacity: .35;
+            }
+        }
+
+        #words {
+            opacity: 0;
+            transition: opacity 1.6s;
+        }
+
+        #words.on {
+            opacity: 1;
+        }
+
+        /* Mensaje inicial */
+        #intro {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(8, 4, 18, .55);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            transition: opacity .9s;
+        }
+
+        #intro.gone {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #intro .card {
+            max-width: 420px;
+            text-align: center;
+            padding: 34px 28px;
+            border-radius: 22px;
+            background: rgba(40, 20, 60, .55);
+            border: 1px solid rgba(255, 200, 220, .3);
+            box-shadow: 0 0 60px rgba(255, 140, 180, .2);
+            color: #ffe9ef;
+        }
+
+        #introText {
+            font-style: italic;
+            font-size: clamp(20px, 4.8vw, 26px);
+            line-height: 1.5;
+            margin-bottom: 26px;
+            text-shadow: 0 0 14px rgba(255, 140, 180, .5);
+        }
+
+        #introBtn {
+            font: inherit;
+            font-style: italic;
+            font-size: 19px;
+            color: #3a1530;
+            padding: 12px 34px;
+            border: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ffd6e0, #ff9ec0);
+            box-shadow: 0 0 24px rgba(255, 140, 180, .6);
+        }
+
+        #introBtn:active {
+            transform: scale(.96);
+        }
+
+        /* Enlace final */
+        #videoLink {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 50;
+            transform: translate(-50%, -50%) scale(.6);
+            padding: 16px 34px;
+            border-radius: 999px;
+            font-style: italic;
+            font-size: clamp(26px, 6vw, 40px);
+            color: #fff;
+            text-decoration: none;
+            white-space: nowrap;
+            background: rgba(255, 150, 190, .18);
+            border: 1px solid rgba(255, 200, 220, .55);
+            text-shadow: 0 0 12px #ff9ec0, 0 0 30px rgba(255, 140, 180, .8);
+            box-shadow: 0 0 40px rgba(255, 140, 180, .35);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s, transform 1s cubic-bezier(.2, 1.4, .4, 1);
+        }
+
+        #videoLink.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: auto;
+        }
+    </style>
+</head>
+
+<!-- ===================== HTML ===================== -->
+
+<body>
+    <canvas id="scene"></canvas>
+    <div id="words"></div>
+    <div id="hint" class="hide">Gira el planeta y toca cada palabra ✨</div>
+    <a id="videoLink" target="_blank" rel="noopener"></a>
+
+    <div id="intro">
+        <div class="card">
+            <p id="introText"></p>
+            <button id="introBtn" type="button"></button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.9.2/confetti.browser.min.js"></script>
+
+    <!-- ===================== JAVASCRIPT ===================== -->
+    <script>
+        // ----------- ✏️ EDITA SOLO ESTO -----------
+        const WORDS = ["Eres", "mi", "estrella", "mi", "luna", "y", "la", "luz", "que", "me", "da", "paz.💗"];
+        const VIDEO_URL = "https://www.youtube.com/watch?v=VLrvfIPqJzA&list=RDVLrvfIPqJzA&start_radio=1";
+        const INTRO_TEXT = "No soy muy bueno con las palabras, pero quiero que sepas lo importante que eres para mí. Toca cada palabra y descubre el video que preparé para ti. Espero que este sea el comienzo de un hermoso viaje juntos. Te amo. 💓";
+        const INTRO_BUTTON = "Aceptar";
+        const LINK_TEXT = "Ver video";
+        // -------------------------------------------
+
+        const canvas = document.getElementById('scene');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+
+        // ---------- Texturas generadas por código ----------
+        function planetTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const g = c.getContext('2d');
+            const cols = [[245, 222, 185], [226, 184, 140], [240, 205, 170], [210, 150, 130], [250, 232, 205]];
+            for (let y = 0; y < 512; y++) {
+                const t = y / 512;
+                const n = Math.sin(t * 38) * .5 + Math.sin(t * 91 + 1.3) * .3 + Math.sin(t * 17 + .4) * .4 + (Math.random() - .5) * .25;
+                const k = ((n + 1.2) / 2.4) * (cols.length - 1);
+                const i = Math.max(0, Math.min(cols.length - 2, Math.floor(k))), f = Math.max(0, Math.min(1, k - i));
+                const rgb = cols[i].map((v, j) => Math.round(v + (cols[i + 1][j] - v) * f));
+                g.fillStyle = `rgb(${rgb})`; g.fillRect(0, y, 512, 1);
+            }
+            const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; return tex;
+        }
+
+        function ringTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 4;
+            const g = c.getContext('2d');
+            for (let x = 0; x < 512; x++) {
+                const t = x / 512;
+                let a = .55 + Math.sin(t * 60) * .2 + Math.sin(t * 23 + 2) * .2 + (Math.random() - .5) * .15;
+                if (t > .42 && t < .48) a = .03;           // división de Cassini
+                if (t > .97) a *= (1 - t) / .03;           // borde suave
+                if (t < .05) a *= t / .05;
+                g.fillStyle = `rgba(255,${215 + Math.round(t * 20)},${185 + Math.round(t * 30)},${Math.max(0, Math.min(1, a))})`;
+                g.fillRect(x, 0, 1, 4);
+            }
+            const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; return tex;
+        }
+
+        // ---------- Planeta + anillos (grupo que gira) ----------
+        const world = new THREE.Group();
+        scene.add(world);
+        world.rotation.x = 0.45;
+        world.rotation.z = -0.25;
+
+        world.add(new THREE.Mesh(
+            new THREE.SphereGeometry(1, 64, 64),
+            new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 1, metalness: 0 })
+        ));
+
+        const IN = 1.4, OUT = 2.5;
+        const ringGeo = new THREE.RingGeometry(IN, OUT, 128, 1);
+        const pos = ringGeo.attributes.position, uv = ringGeo.attributes.uv, v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i);
+            uv.setXY(i, (v.length() - IN) / (OUT - IN), 0.5);
+        }
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+            map: ringTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false,
+            color: 0xcfa9a0, opacity: 0.95
+        }));
+        ring.rotation.x = Math.PI / 2;
+        world.add(ring);
+
+        // Brillo atmosférico en el borde (efecto contraluz)
+        scene.add(new THREE.Mesh(
+            new THREE.SphereGeometry(1.7, 64, 64),
+            new THREE.ShaderMaterial({
+                vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+                fragmentShader: 'varying vec3 vN; void main(){ float d = clamp(-dot(vN, vec3(0.0,0.0,1.0)) / 0.8, 0.0, 1.0); float i = pow(d, 2.6) * 0.75; gl_FragColor = vec4(1.0, 0.68, 0.72, 1.0) * i; }',
+                side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+            })
+        ));
+
+        // ---------- Sol detrás ----------
+        const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+        const sg = sc.getContext('2d'), gr = sg.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gr.addColorStop(0, 'rgba(255,225,200,.7)'); gr.addColorStop(.18, 'rgba(255,170,160,.28)');
+        gr.addColorStop(.5, 'rgba(190,100,160,.1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
+        const sun = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(sc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+        }));
+        sun.position.set(0, 0.2, -4); sun.scale.set(15, 15, 1);
+        scene.add(sun);
+
+        // ---------- Luces: fuertes por detrás, tenue por delante ----------
+        const back = new THREE.DirectionalLight(0xffd2b0, 3.2); back.position.set(0.3, 0.6, -5); scene.add(back);
+        const fill = new THREE.DirectionalLight(0xc9a0ff, 0.28); fill.position.set(-2, 1, 5); scene.add(fill);
+        scene.add(new THREE.AmbientLight(0x7a5a9a, 0.35));
+
+        // ---------- Estrellas ----------
+        const sp = new Float32Array(900 * 3);
+        for (let i = 0; i < 900; i++) {
+            const r = 30 + Math.random() * 20, a = Math.random() * 6.283, b = Math.acos(2 * Math.random() - 1);
+            sp.set([r * Math.sin(b) * Math.cos(a), r * Math.sin(b) * Math.sin(a), r * Math.cos(b)], i * 3);
+        }
+        const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+        scene.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: .8 })));
+
+        // ---------- Palabras alrededor del planeta ----------
+        const wordsBox = document.getElementById('words');
+        const items = WORDS.map((text, i) => {
+            const el = document.createElement('div'); el.className = 'word';
+            el.innerHTML = '<span></span>'; el.firstChild.textContent = text;
+            wordsBox.appendChild(el);
+            const a = (i / WORDS.length) * Math.PI * 2, r = 3.1;
+            return { el, local: new THREE.Vector3(Math.cos(a) * r, Math.sin(i * 1.9) * 1.3, Math.sin(a) * r) };
+        });
+        let remaining = items.length;
+
+        // ---------- Interacción: arrastrar (mouse/dedo) con inercia ----------
+        let dragging = false, moved = 0, lx = 0, ly = 0, vx = 0, vy = 0;
+        addEventListener('pointerdown', e => { if (!started) return; dragging = true; moved = 0; lx = e.clientX; ly = e.clientY; vx = vy = 0; });
+        addEventListener('pointermove', e => {
+            if (!dragging) return;
+            const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+            moved += Math.abs(dx) + Math.abs(dy);
+            vy = dx * 0.006; vx = dy * 0.006;
+            world.rotation.y += vy; world.rotation.x = Math.max(-1.3, Math.min(1.3, world.rotation.x + vx));
+        });
+        addEventListener('pointerup', e => {
+            dragging = false;
+            if (moved > 8) return;                       // fue arrastre, no click
+            const w = e.target.closest && e.target.closest('.word');
+            if (w) pop(w);
+        });
+        addEventListener('pointercancel', () => dragging = false);
+
+        function pop(el) {
+            if (el.classList.contains('pop')) return;
+            el.classList.add('pop');
+            const r = el.getBoundingClientRect();
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 90, spread: 85, startVelocity: 32, zIndex: 100,
+                    origin: { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight },
+                    colors: ['#ff8fb3', '#ffd6e0', '#ffe28a', '#ffffff', '#c9a0ff']
+                });
+            }
+            document.getElementById('hint').classList.add('hide');
+            setTimeout(() => el.remove(), 600);
+            if (--remaining === 0) setTimeout(() => videoLink.classList.add('show'), 900);
+        }
+
+        // ---------- Mensaje inicial y enlace final ----------
+        let started = false;
+        const intro = document.getElementById('intro');
+        const videoLink = document.getElementById('videoLink');
+        videoLink.textContent = LINK_TEXT; videoLink.href = VIDEO_URL;
+        document.getElementById('introText').textContent = INTRO_TEXT;
+        const okBtn = document.getElementById('introBtn');
+        okBtn.textContent = INTRO_BUTTON;
+        okBtn.addEventListener('click', () => {
+            started = true;
+            intro.classList.add('gone');
+            wordsBox.classList.add('on');
+            document.getElementById('hint').classList.remove('hide');
+            setTimeout(() => intro.remove(), 900);
+        });
+
+        // ---------- Tamaño ----------
+        function resize() {
+            const w = innerWidth, h = innerHeight;
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.position.set(0, 0, w / h < 0.8 ? 14.5 : 9.5);
+            camera.updateProjectionMatrix();
+        }
+        addEventListener('resize', resize); resize();
+
+        // ---------- Animación ----------
+        const tmp = new THREE.Vector3();
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!dragging) {
+                world.rotation.y += vy; world.rotation.x = Math.max(-1.3, Math.min(1.3, world.rotation.x + vx));
+                vx *= 0.95; vy *= 0.95;
+                world.rotation.y += 0.0018;                // giro lento constante
+            }
+            world.updateMatrixWorld();
+            const W = innerWidth, H = innerHeight;
+            for (const it of items) {
+                tmp.copy(it.local).applyMatrix4(world.matrixWorld);
+                const facing = Math.max(0, Math.min(1, (tmp.z + 3.5) / 7));
+                const z = tmp.z;
+                tmp.project(camera);
+                const sx = (tmp.x * 0.5 + 0.5) * W, sy = (-tmp.y * 0.5 + 0.5) * H;
+                it.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-50%) scale(${0.7 + facing * 0.5})`;
+                it.el.style.opacity = 0.12 + facing * 0.88;
+                it.el.style.pointerEvents = z > -0.5 ? 'auto' : 'none';
+                it.el.style.zIndex = Math.round(facing * 10);
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+
+</html>
